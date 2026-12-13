@@ -180,7 +180,7 @@ def refresh():
             "source": TAU,
             "generatedAt": completed,
             "automaticRefresh": True,
-            "schedule": "Weekly, Saturday at 22:23 UTC; scraping stops by 04:00 UTC",
+            "schedule": "Weekly, scheduled for Saturday at 22:23 UTC",
             "lastSuccessfulRefresh": completed,
             "tauAcademicYears": years,
             "retainedCourseFields": ["exam_links"],

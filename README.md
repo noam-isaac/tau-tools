@@ -29,7 +29,7 @@ validation scripts, and deployment configuration. Vercel stores the published
 static snapshot. GitHub Actions builds and deploys it directly, without uploading
 a separate Actions artifact. There is no scraper API and browsing Dib It does not run TAU requests.
 
-The configured weekly job (Saturday, 22:23 UTC) discovers the newest academic
+The weekly job discovers the newest academic
 year from TAU and fetches its schedules, exams, prerequisites and study plans,
 including annual courses. The job reuses the original prerequisite/plan scrapers.
 There are no runtime downloads from Arazim. Saved historical catalogs/plans,
@@ -54,16 +54,10 @@ links can become outdated. The saved semester default does not advance itself.
 A clean checkout must restore our snapshot; losing every saved copy loses data
 that these scheduled generators cannot rebuild. No extra backup service is added.
 
-The schedule is once weekly, below Arazim's published Sunday/Thursday cadence.
-Saturday 22:23 UTC is Sunday 00:23 in Israel in winter or 01:23 in summer.
-Source refreshes may start only between 22:00 and 04:00 UTC and are terminated
-at 04:00 UTC (06:00/07:00 Israel). This guard also applies to manual source
-refreshes and delayed scheduled jobs. An explicitly requested manual run may set
-`allow_daytime_refresh=true` together with `refresh_sources=true` to start outside
-that window, with a 180-minute source-refresh limit. This input defaults to false,
-cannot override scheduled runs, and keeps the 04:00 cutoff for overnight runs.
-The overall job limit remains 330 minutes. A timeout leaves the previous deployment
-intact. Manual reuse-only publication does not scrape and is not time-restricted.
+GitHub schedules one refresh each Saturday at 22:23 UTC. The refresh runs
+whenever GitHub starts the job, even if it starts hours late. The overall job
+limit is 330 minutes. To refresh manually at any time, set `refresh_sources=true`.
+The default manual run republishes the saved snapshot without contacting TAU.
 
 Independent TAU school searches use at most four workers, with serial pagination
 inside each search. Prerequisite lookups also use at most four workers and reuse
