@@ -54,20 +54,10 @@ links can become outdated. The saved semester default does not advance itself.
 A clean checkout must restore our snapshot; losing every saved copy loses data
 that these scheduled generators cannot rebuild. No extra backup service is added.
 
-The schedule is once weekly, below Arazim's published Sunday/Thursday cadence.
-GitHub queues the job at 19:23 UTC on Saturday and Sunday to allow for
-scheduler delays. Early runners wait until 22:00 UTC. If the restored snapshot
-shows a successful refresh since Saturday at 22:00 UTC, the job skips scraping,
-building and publishing. Sunday provides a second chance if Saturday fails.
-Waiting counts toward the job limit and holds the publication concurrency slot.
-Source refreshes may start only between 22:00 and 04:00 UTC and are terminated
-at 04:00 UTC (06:00/07:00 Israel). This guard also applies to manual source
-refreshes and delayed scheduled jobs. An explicitly requested manual run may set
-`allow_daytime_refresh=true` together with `refresh_sources=true` to start outside
-that window, with a 180-minute source-refresh limit. This input defaults to false,
-cannot override scheduled runs, and keeps the 04:00 cutoff for overnight runs.
-The overall job limit remains 330 minutes. A timeout leaves the previous deployment
-intact. Manual reuse-only publication does not scrape and is not time-restricted.
+GitHub schedules one refresh each Saturday at 22:23 UTC. The refresh runs
+whenever GitHub starts the job, even if it starts hours late. The overall job
+limit is 330 minutes. To refresh manually at any time, set `refresh_sources=true`.
+The default manual run republishes the saved snapshot without contacting TAU.
 
 Independent TAU school searches use at most four workers, with serial pagination
 inside each search. Prerequisite lookups also use at most four workers and reuse

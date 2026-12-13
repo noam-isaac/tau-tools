@@ -4,9 +4,6 @@ import copy
 import os
 import runpy
 import json
-import subprocess
-import textwrap
-from datetime import datetime, timezone
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -329,58 +326,14 @@ with TemporaryDirectory() as directory:
     assert not list(Path(directory).glob('*.json'))
 print('Direct prerequisite and plan checks passed')
 
-# Exercise the actual workflow guard with a mocked clock/process: never start a scraper.
+# Delayed jobs and explicit manual refreshes run the scraper directly.
 workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/scrape.yml').read_text()
-assert "cron: '23 19 * * 6,0'" in workflow
-scheduled_delay = runpy.run_path(str(Path(__file__).with_name('scheduled-refresh.py')))['scheduled_delay']
-def utc(day, hour, minute=0):
-    return datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
-
-stale = utc(6, 3)
-for day in (12, 13):
-    assert scheduled_delay(utc(day, 19, 23), stale) == 9420
-    assert scheduled_delay(utc(day, 21, 59), None) == 60
-    assert scheduled_delay(utc(day, 22), stale) == 0
-for now in [utc(13, 3), utc(13, 9, 42), utc(13, 19, 23), utc(14, 1)]:
-    assert scheduled_delay(now, utc(12, 22)) is None
-assert scheduled_delay(utc(13, 19, 23), utc(12, 21, 59)) == 9420
-assert scheduled_delay(utc(14, 1), stale) == 0
-assert scheduled_delay(utc(13, 9, 42), stale) == 0
-assert workflow.count("if: steps.weekend.outputs.skip != 'true'") == 3
-
-night_guard = textwrap.dedent(workflow.split("python - <<'PYTHON'\n", 1)[1].split('          PYTHON', 1)[0])
-for event, override, hour, allowed, seconds in [
-    *[('schedule', 'false', hour, allowed, seconds) for hour, allowed, seconds in
-      [(21, False, None), (22, True, 21600), (0, True, 14400), (3, True, 3600), (4, False, None)]],
-    ('schedule', 'true', 11, False, None),
-    ('workflow_dispatch', 'false', 11, False, None),
-    ('workflow_dispatch', '', 11, False, None),
-    ('workflow_dispatch', 'true', 11, True, 10800),
-    ('workflow_dispatch', 'true', 3, True, 3600),
-]:
-    with patch.dict(os.environ, {'GITHUB_EVENT_NAME': event, 'ALLOW_DAYTIME_REFRESH': override}), patch('datetime.datetime') as clock, patch('subprocess.run') as run:
-        clock.now.return_value = datetime(2026, 9, 26, hour, tzinfo=timezone.utc)
-        try:
-            exec(compile(night_guard, '<workflow overnight guard>', 'exec'), {})
-        except SystemExit:
-            assert not allowed
-        else:
-            assert allowed
-        if allowed:
-            assert run.call_count == 1 and run.call_args.kwargs['timeout'] == seconds
-            assert run.call_args.kwargs['check'] is True
-        else:
-            run.assert_not_called()
-for failure in [subprocess.TimeoutExpired(['scraper'], 10800), subprocess.CalledProcessError(1, ['scraper'])]:
-    with patch.dict(os.environ, {'GITHUB_EVENT_NAME': 'workflow_dispatch', 'ALLOW_DAYTIME_REFRESH': 'true'}), patch('datetime.datetime') as clock, patch('subprocess.run', side_effect=failure):
-        clock.now.return_value = datetime(2026, 10, 11, 11, tzinfo=timezone.utc)
-        try:
-            exec(compile(night_guard, '<workflow daytime guard>', 'exec'), {})
-        except type(failure):
-            pass
-        else:
-            raise AssertionError('Manual refresh failures must still block publication')
-print('Weekly overnight window and explicit manual daytime checks passed')
+assert "cron: '23 22 * * 6'" in workflow
+assert "allow_daytime_refresh" not in workflow
+assert '''      - name: Refresh from public sources
+        if: github.event_name == 'schedule' || inputs.refresh_sources
+        run: python scripts/refresh-data.py
+''' in workflow
 
 # Parallel output stays ordered and cannot exceed four active lookups.
 from concurrent.futures import ThreadPoolExecutor

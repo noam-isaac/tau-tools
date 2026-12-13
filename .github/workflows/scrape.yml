@@ -1,16 +1,11 @@
 name: Refresh public datasets
 on:
   schedule:
-    # Queue early to absorb scheduler delays. Sunday backs up Saturday.
-    - cron: '23 19 * * 6,0'
+    - cron: '23 22 * * 6'
   workflow_dispatch:
     inputs:
       refresh_sources:
         description: Fetch new data from TAU (false republishes the existing snapshot)
-        type: boolean
-        default: false
-      allow_daytime_refresh:
-        description: Allow this manual source refresh outside overnight hours (180-minute limit)
         type: boolean
         default: false
 permissions:
@@ -53,35 +48,12 @@ jobs:
           test -z "$(git ls-files data snapshot.json)"
       - name: Restore the last published snapshot from Vercel
         run: python scripts/restore-snapshot.py
-      - name: Check weekend refresh and wait for overnight hours
-        id: weekend
-        if: github.event_name == 'schedule'
-        run: python scripts/scheduled-refresh.py
       - name: Refresh from public sources
-        if: steps.weekend.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.refresh_sources)
-        env:
-          ALLOW_DAYTIME_REFRESH: ${{ inputs.allow_daytime_refresh }}
-        run: |
-          python - <<'PYTHON'
-          from datetime import datetime, timezone
-          import os
-          import subprocess
-          import sys
-          now = datetime.now(timezone.utc)
-          if 4 <= now.hour < 22:
-              if not (os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.environ.get("ALLOW_DAYTIME_REFRESH") == "true"):
-                  sys.exit("Outside overnight scraping window (22:00-04:00 UTC); retain existing data")
-              seconds_left = 180 * 60
-              print("Explicit manual daytime refresh: 180-minute source limit", flush=True)
-          else:
-              seconds_left = (4 * 3600 - (now.hour * 3600 + now.minute * 60 + now.second)) % 86400
-          subprocess.run([sys.executable, "scripts/refresh-data.py"], check=True, timeout=seconds_left)
-          PYTHON
+        if: github.event_name == 'schedule' || inputs.refresh_sources
+        run: python scripts/refresh-data.py
       - name: Build the validated static snapshot
-        if: steps.weekend.outputs.skip != 'true'
         run: python scripts/build-static.py
       - name: Publish the local build to Vercel
-        if: steps.weekend.outputs.skip != 'true'
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             pnpm dlx vercel@59.25.0 deploy --prebuilt --archive=tgz --prod --yes --token="$VERCEL_TOKEN" > deployment-url.txt
