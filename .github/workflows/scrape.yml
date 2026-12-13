@@ -1,8 +1,8 @@
 name: Refresh public datasets
 on:
   schedule:
-    # Sunday 00:23 Israel winter / 01:23 summer; once weekly.
-    - cron: '23 22 * * 6'
+    # Queue early to absorb scheduler delays. Sunday backs up Saturday.
+    - cron: '23 19 * * 6,0'
   workflow_dispatch:
     inputs:
       refresh_sources:
@@ -53,8 +53,12 @@ jobs:
           test -z "$(git ls-files data snapshot.json)"
       - name: Restore the last published snapshot from Vercel
         run: python scripts/restore-snapshot.py
+      - name: Check weekend refresh and wait for overnight hours
+        id: weekend
+        if: github.event_name == 'schedule'
+        run: python scripts/scheduled-refresh.py
       - name: Refresh from public sources
-        if: github.event_name == 'schedule' || inputs.refresh_sources
+        if: steps.weekend.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.refresh_sources)
         env:
           ALLOW_DAYTIME_REFRESH: ${{ inputs.allow_daytime_refresh }}
         run: |
@@ -74,8 +78,10 @@ jobs:
           subprocess.run([sys.executable, "scripts/refresh-data.py"], check=True, timeout=seconds_left)
           PYTHON
       - name: Build the validated static snapshot
+        if: steps.weekend.outputs.skip != 'true'
         run: python scripts/build-static.py
       - name: Publish the local build to Vercel
+        if: steps.weekend.outputs.skip != 'true'
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             pnpm dlx vercel@59.25.0 deploy --prebuilt --archive=tgz --prod --yes --token="$VERCEL_TOKEN" > deployment-url.txt

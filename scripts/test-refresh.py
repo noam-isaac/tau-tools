@@ -331,7 +331,23 @@ print('Direct prerequisite and plan checks passed')
 
 # Exercise the actual workflow guard with a mocked clock/process: never start a scraper.
 workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/scrape.yml').read_text()
-assert "cron: '23 22 * * 6'" in workflow
+assert "cron: '23 19 * * 6,0'" in workflow
+scheduled_delay = runpy.run_path(str(Path(__file__).with_name('scheduled-refresh.py')))['scheduled_delay']
+def utc(day, hour, minute=0):
+    return datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
+
+stale = utc(6, 3)
+for day in (12, 13):
+    assert scheduled_delay(utc(day, 19, 23), stale) == 9420
+    assert scheduled_delay(utc(day, 21, 59), None) == 60
+    assert scheduled_delay(utc(day, 22), stale) == 0
+for now in [utc(13, 3), utc(13, 9, 42), utc(13, 19, 23), utc(14, 1)]:
+    assert scheduled_delay(now, utc(12, 22)) is None
+assert scheduled_delay(utc(13, 19, 23), utc(12, 21, 59)) == 9420
+assert scheduled_delay(utc(14, 1), stale) == 0
+assert scheduled_delay(utc(13, 9, 42), stale) == 0
+assert workflow.count("if: steps.weekend.outputs.skip != 'true'") == 3
+
 night_guard = textwrap.dedent(workflow.split("python - <<'PYTHON'\n", 1)[1].split('          PYTHON', 1)[0])
 for event, override, hour, allowed, seconds in [
     *[('schedule', 'false', hour, allowed, seconds) for hour, allowed, seconds in

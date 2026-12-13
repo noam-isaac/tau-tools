@@ -29,7 +29,7 @@ validation scripts, and deployment configuration. Vercel stores the published
 static snapshot. GitHub Actions builds and deploys it directly, without uploading
 a separate Actions artifact. There is no scraper API and browsing Dib It does not run TAU requests.
 
-The configured weekly job (Saturday, 22:23 UTC) discovers the newest academic
+The weekly job discovers the newest academic
 year from TAU and fetches its schedules, exams, prerequisites and study plans,
 including annual courses. The job reuses the original prerequisite/plan scrapers.
 There are no runtime downloads from Arazim. Saved historical catalogs/plans,
@@ -55,7 +55,11 @@ A clean checkout must restore our snapshot; losing every saved copy loses data
 that these scheduled generators cannot rebuild. No extra backup service is added.
 
 The schedule is once weekly, below Arazim's published Sunday/Thursday cadence.
-Saturday 22:23 UTC is Sunday 00:23 in Israel in winter or 01:23 in summer.
+GitHub queues the job at 19:23 UTC on Saturday and Sunday to allow for
+scheduler delays. Early runners wait until 22:00 UTC. If the restored snapshot
+shows a successful refresh since Saturday at 22:00 UTC, the job skips scraping,
+building and publishing. Sunday provides a second chance if Saturday fails.
+Waiting counts toward the job limit and holds the publication concurrency slot.
 Source refreshes may start only between 22:00 and 04:00 UTC and are terminated
 at 04:00 UTC (06:00/07:00 Israel). This guard also applies to manual source
 refreshes and delayed scheduled jobs. An explicitly requested manual run may set
