@@ -95,8 +95,7 @@ source downloads, artifact uploads or deployment credentials.
 
 Refresh-workflow manual dispatch defaults to **reusing the published snapshot**, with no TAU requests. Branch runs create previews; `main` runs publish to production.
 Fetching fresh data requires selecting `refresh_sources`, or a scheduled run.
-The refresh workflow is paused for review of this migration; merging the PR alone
-does not re-enable it. The existing production snapshot remains available meanwhile.
+The refresh workflow is active: scheduled runs refresh the data and publish it automatically.
 
 Offline checks (after installing this library):
 
