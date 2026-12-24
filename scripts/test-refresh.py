@@ -222,12 +222,13 @@ with TemporaryDirectory() as directory:
 print('Combined catalog and annual publication checks passed')
 
 # A new year without dates is refreshed and published undated, with a warning.
-for undated_semesters in ({}, {"2027a": {}, "2027b": {}}):
+spring_dates = {"2027b": calendar['semesters']['2027b']}
+for new_semesters, undated in (({}, "2027a, 2027b"), ({"2027a": {}, "2027b": {}}, "2027a, 2027b"), (spring_dates, "2027a")):
     with TemporaryDirectory() as directory:
         root = Path(directory)
         (root / 'data').mkdir()
         dated = {key: value for key, value in calendar['semesters'].items() if key.startswith('2026')}
-        (root / 'data/info.json').write_text(json.dumps({"currentSemester": "2026a", "semesters": {**dated, **undated_semesters}}))
+        (root / 'data/info.json').write_text(json.dumps({"currentSemester": "2026a", "semesters": {**dated, **new_semesters}}))
         for name in ('grades', 'bidding', 'courses-2026a', 'courses-2026b'):
             (root / f'data/{name}.json').write_text('{}')
         (root / 'data/annual-groups.json').write_text(json.dumps({"version": 1, "years": {"2026": historical}}))
@@ -237,13 +238,14 @@ for undated_semesters in ({}, {"2027a": {}, "2027b": {}}):
                 "get_prerequisites": prerequisites, "refresh_plans": plans}), patch('requests.Session.get', return_value=response), patch('tau_tools.annual.collect', return_value={annual.id: [annual.group]}), patch('urllib.request.urlopen', side_effect=AssertionError('Exam already fetched')), redirect_stdout(output):
             refresh()
         published = json.loads((root / 'data/info.json').read_text())
-        assert published == {"currentSemester": "2026a", "semesters": {**dated, "2027a": {}, "2027b": {}}}
-        assert output.getvalue().count('::warning::No calendar dates for 2027a, 2027b') == 1
+        assert published == {"currentSemester": "2026a", "semesters": {**dated, "2027a": {}, "2027b": {}, **new_semesters}}
+        assert output.getvalue().count(f'::warning::No calendar dates for {undated};') == 1
         assert annual.id in json.loads((root / 'data/courses-2027a.json').read_text())
 print('Undated new year published')
 
 # Partial or invalid calendar metadata must stop before school or course scraping.
-for invalid in ({**calendar, "semesters": {**calendar['semesters'], "2027a": {"startDate": "2027-01-01"}}},
+for invalid in ({**calendar, "currentSemester": "2026a", "semesters": {**calendar['semesters'], "2027a": {"startDate": "2027-01-01"}}},
+                {**calendar, "currentSemester": "2026a", "semesters": {**calendar['semesters'], "2027a": {"startDate": "2027-06-01", "endDate": "2027-01-01"}}},
                 {"currentSemester": "2027a", "semesters": {"2027a": {}}},
                 {**calendar, "currentSemester": "2099a"},
                 {**calendar, "semesters": {**calendar['semesters'], "2027b": {"startDate": "2027-02-31", "endDate": "2027-07-01"}}}):

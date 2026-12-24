@@ -1,5 +1,6 @@
 """Validate generated public datasets and build a static Vercel site."""
 
+import hashlib
 import json
 import re
 import shutil
@@ -21,7 +22,12 @@ def validate(root):
         if not (data / name).is_file():
             raise ValueError(f"Missing indexed dataset: {name}")
     snapshot = json.loads((root / "snapshot.json").read_text())
-    validate_calendar(info, [f"{year}{semester}" for year in snapshot.get("tauAcademicYears", []) for semester in ("a", "b")])
+    refreshed = [f"{year}{semester}" for year in snapshot.get("tauAcademicYears", []) for semester in ("a", "b")]
+    for semester in refreshed:
+        # Undated semesters need an empty entry; without one, Dib It cannot select them.
+        if semester not in semesters:
+            raise ValueError(f"Missing info.json entry for {semester}")
+    validate_calendar(info, refreshed)
     return files
 
 
@@ -34,7 +40,15 @@ def build(root):
     (output / "data").mkdir(parents=True)
     for path in files:
         shutil.copyfile(path, output / "data" / path.name)
-    shutil.copyfile(root / "snapshot.json", output / "snapshot.json")
+    snapshot = json.loads((root / "snapshot.json").read_text())
+    published = snapshot.get("files", {})
+    if "info.json" in published:
+        # Dates are added to info.json by hand; the next restore checks its published size and checksum.
+        info = (output / "data/info.json").read_bytes()
+        snapshot = {**snapshot, "files": {**published, "info.json": {
+            **published["info.json"], "bytes": len(info), "sha256": hashlib.sha256(info).hexdigest(),
+        }}}
+    (output / "snapshot.json").write_text(json.dumps(snapshot, indent=2) + "\n")
     (prebuilt / "config.json").write_text(json.dumps({
         "version": 3,
         "routes": [{"src": "/data/(.*)", "headers": {

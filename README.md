@@ -74,6 +74,9 @@ Calendar dates are checked before scraping course data. A refreshed semester wit
 dates is published as an empty `info.json` entry: Dib It can select it, but cannot
 export its calendar until dates are added. Partial or invalid dates, and missing dates
 for our saved `currentSemester`, still block publication. Dates are never invented.
+To add dates, restore the snapshot in a clean checkout, edit `data/info.json`, run
+`scripts/build-static.py` and deploy the prebuilt output as the refresh workflow does,
+while no refresh is running. The build records the edited file's new size and checksum.
 Schema validation checks the fields consumed by Dib It, including nested exam,
 plan, grade and bidding records. Historical optional/missing fields remain valid.
 
