@@ -150,8 +150,8 @@ pending PR review. Both scraper schedules remain disabled.
 - Stop TAU school searches at the first failure and reuse within-run HTTP cache.
 - Validate consumed nested data shapes before replacing build output. Invalid
   records, including annual exam records, leave the prior snapshot intact.
-- Require complete calendar dates for refreshed years and the source-selected
-  current semester before school scraping. Preserve existing calendar fields
+- Reject partial or invalid calendar dates for refreshed years, and require dates for the
+  source-selected current semester, before school scraping. Preserve existing calendar fields
   when an upstream record omits them; do not invent dates or a default semester.
 - Preserve classification failure markers across separate year refreshes; clear
   a marker only when that year succeeds.
@@ -222,7 +222,8 @@ scraper is not part of the original scheduled workflow and would add nine querie
 per supported course with no year filter, so it remains a standalone tool.
 Grades, bidding and archived links are therefore retained, not updated weekly.
 New courses lack old exam links. Dates in `info.json` and `currentSemester` need
-explicit maintenance: unknown new-year dates block the full refresh, and a stale
+explicit maintenance: a new year without dates is published undated with a warning,
+while partial or invalid dates block the full refresh. A stale
 default can keep Dib It opening an old semester even after course refresh succeeds.
 Missing historical courses block publication; optional missing plans stay missing.
 Our saved publication is now required to recover supplementary/history inputs.

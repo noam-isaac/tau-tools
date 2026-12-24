@@ -114,8 +114,8 @@ def refresh():
         raise ValueError("Cannot discover the newest TAU academic year")
     previous_snapshot = json.loads((ROOT / "snapshot.json").read_text())
     # Calendar metadata is maintained in our snapshot, not fetched from another feed.
-    # ponytail: no calendar generator upstream; missing dates require a manual update.
-    validate_calendar(info, [f"{year}{s}" for year in years for s in ("a", "b")])
+    # No calendar generator exists upstream. A new year is published without dates until they are added by hand.
+    undated = validate_calendar(info, [f"{year}{s}" for year in years for s in ("a", "b")])
     # Detect missing retained inputs before the expensive TAU course lookups.
     for name in ["grades.json", "bidding.json", *[
         f"courses-{semester}.json" for semester in info["semesters"]
@@ -127,6 +127,11 @@ def refresh():
         staging = Path(directory)
         data = staging / "data"
         shutil.copytree(ROOT / "data", data)
+        if undated:
+            print(f"::warning::No calendar dates for {', '.join(undated)}; add them to info.json", flush=True)
+            (data / "info.json").write_text(json.dumps({
+                **info, "semesters": {**info["semesters"], **{semester: {} for semester in undated}},
+            }, ensure_ascii=False, indent=2) + "\n")
         previous_directory = Path.cwd()
         try:
             os.chdir(staging)
