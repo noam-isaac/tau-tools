@@ -1,5 +1,6 @@
 """Run with python3 scripts/test-static.py; no network."""
 
+import hashlib
 import json
 import runpy
 from pathlib import Path
@@ -26,6 +27,23 @@ with TemporaryDirectory() as directory:
     config = json.loads((root / ".vercel/output/config.json").read_text())
     assert config["version"] == 3
     assert config["routes"][0]["headers"]["Cache-Control"] == "public, max-age=0, must-revalidate"
+    # Dates added by hand are published with a manifest that the next restore accepts.
+    retained = {"bytes": 1, "sha256": "saved", "refreshStatus": "retained"}
+    (root / "snapshot.json").write_text(json.dumps({"files": {"info.json": retained, "grades.json": retained}}))
+    dated = json.dumps({"semesters": {"2027a": {"startDate": "2026-10-18", "endDate": "2027-01-18"}}}).encode()
+    (root / "data/info.json").write_bytes(dated)
+    build(root)
+    published = json.loads((root / ".vercel/output/static/snapshot.json").read_text())["files"]
+    assert published == {"info.json": {**retained, "bytes": len(dated), "sha256": hashlib.sha256(dated).hexdigest()}, "grades.json": retained}
+    # A refreshed semester dropped from info.json would disappear from Dib It.
+    (root / "snapshot.json").write_text(json.dumps({"tauAcademicYears": [2027]}))
+    try:
+        build(root)
+    except ValueError as error:
+        assert "Missing info.json entry for 2027b" in str(error)
+    else:
+        raise AssertionError("A refreshed semester without an info.json entry must fail the build")
+    (root / "snapshot.json").write_text("{}")
     # Rejected records must leave the previously built output untouched.
     output_before = (root / '.vercel/output/static/data/courses-2027a.json').read_bytes()
     annual = json.loads((root / 'data/annual-groups.json').read_text())

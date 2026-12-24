@@ -75,7 +75,8 @@ def validate_dataset(name, value):
         raise ValueError(f"Invalid {name}.json at {location}: {error.message if isinstance(error, ValidationError) else error}") from error
 
 
-def validate_calendar(info, required_semesters=()):
+def validate_calendar(info, refreshed_semesters=()):
+    """Return refreshed semesters that have no dates yet; reject partial or invalid dates."""
     validate_dataset("info", info)
     semesters = info["semesters"]
     if not semesters:
@@ -85,7 +86,9 @@ def validate_calendar(info, required_semesters=()):
             return datetime.fromisoformat(value)
         except ValueError:
             return datetime.strptime(value, "%B %d, %Y %H:%M:%S")
-    for semester in {*required_semesters, *([info["currentSemester"]] if "currentSemester" in info else [])}:
+    undated = [semester for semester in refreshed_semesters
+               if not semesters.get(semester) and semester != info.get("currentSemester")]
+    for semester in {*refreshed_semesters, *([info["currentSemester"]] if "currentSemester" in info else [])} - {*undated}:
         try:
             dates = semesters[semester]
             duration = parse(dates["endDate"]) - parse(dates["startDate"])
@@ -93,3 +96,4 @@ def validate_calendar(info, required_semesters=()):
                 raise ValueError("Invalid date range")
         except (KeyError, ValueError, TypeError) as error:
             raise ValueError(f"Missing or invalid calendar dates for {semester}") from error
+    return undated

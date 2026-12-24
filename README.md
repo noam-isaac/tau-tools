@@ -42,7 +42,7 @@ is evidence of a course/plan refresh, not fresh grades, bidding or exam links.
 | Dataset | Source and remaining limitation |
 | --- | --- |
 | Schedules, exam dates, prerequisites, study plans | Original TAU generators, newest year only; historical years stay saved. |
-| Calendar and default semester | Our saved `data/info.json`; no generator exists here. Update dates and `currentSemester` explicitly. Missing new-year dates stop publication before course scraping. |
+| Calendar and default semester | Our saved `data/info.json`; no generator exists here. Update dates and `currentSemester` explicitly. A new year without dates is still refreshed and published, with a warning in the workflow run. |
 | Public grade statistics | Saved `grades.json`; no generator exists here. The IMS/Moodle grade APIs retrieve a logged-in student's grades, not this public aggregate. |
 | Bidding statistics | Saved `bidding.json`. The upstream standalone scraper exists, but its scheduled workflow does not run it. It queries nine semester/round combinations per supported course with no year filter; enabling it would add a separate, substantial scrape. |
 | Archived exam links | Saved course `exam_links`; the upstream generator requires an interactive Moodle login. New courses have no saved links. This does not affect fresh exam dates. |
@@ -70,9 +70,13 @@ curricula; TAU's list also contains older programs. An explicit zero-row curricu
 is empty; HTTP failures and other source errors still abort publication.
 Doctoral study plans are excluded; the course and exam catalogs keep their existing scope.
 Read-only GraphQL queries use bounded retries for transient failures; mutations keep POST retries disabled.
-It requires complete, valid calendar dates for the refreshed year and our saved current semester
-before scraping course data. A missing calendar blocks publication rather than
-creating empty dates; our `info.json` determines the app default.
+Calendar dates are checked before scraping course data. A refreshed semester without
+dates is published as an empty `info.json` entry: Dib It can select it, but cannot
+export its calendar until dates are added. Partial or invalid dates, and missing dates
+for our saved `currentSemester`, still block publication. Dates are never invented.
+To add dates, restore the snapshot in a clean checkout, edit `data/info.json`, run
+`scripts/build-static.py` and deploy the prebuilt output as the refresh workflow does,
+while no refresh is running. The build records the edited file's new size and checksum.
 Schema validation checks the fields consumed by Dib It, including nested exam,
 plan, grade and bidding records. Historical optional/missing fields remain valid.
 
