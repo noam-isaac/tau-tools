@@ -19,6 +19,8 @@ def main(output_file="courses.json"):
     ]
     log.info(f"Found courses JSONs: {courses_jsons}")
 
+    # Only the optional Moodle import needs to edit the full semester catalogs.
+    import_exams = os.path.exists("moodle-exams.json")
     semester_jsons = {}
 
     for courses_json in courses_jsons:
@@ -28,7 +30,8 @@ def main(output_file="courses.json"):
         with open(courses_json, "r") as f:
             courses = json.load(f)
 
-        semester_jsons[semester] = courses
+        if import_exams:
+            semester_jsons[semester] = courses
 
         for course_id in courses:
             lecturers = set()
@@ -57,10 +60,12 @@ def main(output_file="courses.json"):
                 result[course_id]["semesters"].append(semester)
                 result[course_id]["lecturers"] = list(set(result[course_id]["lecturers"]).union(lecturers))
 
+        del courses
+
     with open(output_file, "w") as f:
         json.dump(result, f, ensure_ascii=False)
 
-    if not os.path.exists("moodle-exams.json"):
+    if not import_exams:
         return
 
     log.info("Found moodle exams JSON")

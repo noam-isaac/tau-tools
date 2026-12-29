@@ -94,6 +94,29 @@ with TemporaryDirectory() as directory:
     assert json.loads((root / 'data/info.json').read_text()) == calendar
     assert (root / 'snapshot.json').read_text() == '{"original": true}'
 
+# A normal refresh only builds the index. The optional Moodle import also updates both catalogs.
+with TemporaryDirectory() as directory:
+    previous_directory = Path.cwd()
+    try:
+        os.chdir(directory)
+        paths = [Path(f"courses-2027{term}.json") for term in "ab"]
+        original = json.dumps({annual.id: {"name": "Annual", "faculty": "Faculty",
+                                          "groups": [{"lecturer": "Teacher"}], "exam_links": ["old"]}}, indent=2)
+        for path in paths:
+            path.write_text(original)
+        collect = refresh_module["collect"]
+        collect()
+        index = Path("courses.json").read_bytes()
+        assert json.loads(index)[annual.id]["semesters"] == ["2027b", "2027a"]
+        assert all(path.read_text() == original for path in paths)
+        Path("moodle-exams.json").write_text(json.dumps([{"year": 2027, "results": [["1234-5678 סמ ב", "new"]]}]))
+        collect()
+        assert Path("courses.json").read_bytes() == index
+        assert "exam_links" not in json.loads(paths[0].read_text())[annual.id]
+        assert json.loads(paths[1].read_text())[annual.id]["exam_links"] == ["new"]
+    finally:
+        os.chdir(previous_directory)
+
 # Duplicate exam lookups in a fresh run reuse the first successful response.
 with TemporaryDirectory() as directory:
     previous_directory = Path.cwd()
